@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../driver/driver_login_page.dart';
 import '../navigation_shell.dart';
 
 class WelcomePage extends StatelessWidget {
@@ -125,9 +126,11 @@ class WelcomePage extends StatelessWidget {
                             ),
                           ),
                           onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Driver Mode selected')),
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const DriverLoginPage(),
+                              ),
                             );
                           },
                           child: const Text(
