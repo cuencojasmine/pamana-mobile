@@ -48,6 +48,7 @@ class _DriverReportIssuePageState extends State<DriverReportIssuePage> {
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
+        automaticallyImplyLeading: false,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),

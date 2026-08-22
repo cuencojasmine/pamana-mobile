@@ -26,6 +26,7 @@ class DriverDashboardPage extends StatelessWidget {
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
+        automaticallyImplyLeading: false,
       ),
       body: ListenableBuilder(
         listenable: driverState,
