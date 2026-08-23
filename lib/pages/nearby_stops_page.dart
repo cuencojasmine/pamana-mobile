@@ -40,6 +40,10 @@ class NearbyStopsPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
         child: Column(
           children: [
+            if (appState.activeDriver != null) ...[
+              _activeDriverCard(appState.activeDriver!),
+              const SizedBox(height: 12),
+            ],
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -75,6 +79,50 @@ class NearbyStopsPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _activeDriverCard(DriverPublicStatus driver) {
+    final isAvailable = driver.status == DriverAvailabilityStatus.available;
+    final isOnTrip = driver.status == DriverAvailabilityStatus.onTrip;
+    if (!isAvailable && !isOnTrip) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: driver.status.color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.circle, size: 10, color: driver.status.color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${driver.status.label} · ${driver.vehicleName}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                if (driver.routeLabel != null)
+                  Text(
+                    'Route: ${driver.routeLabel}',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            '${driver.capacity} seats',
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+          ),
+        ],
       ),
     );
   }

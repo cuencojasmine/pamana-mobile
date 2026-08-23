@@ -79,8 +79,6 @@ class DriverTripHistoryPage extends StatelessWidget {
               _statChip(Icons.schedule, trip.startTime),
               const SizedBox(width: 8),
               _statChip(Icons.timelapse, trip.duration),
-              const SizedBox(width: 8),
-              _statChip(Icons.groups_outlined, '${trip.passengers} pax'),
             ],
           ),
         ],

@@ -99,6 +99,7 @@ class DriverProfilePage extends StatelessWidget {
                     ),
                   ),
                   onPressed: () {
+                    driverState.goOffline();
                     Navigator.popUntil(context, (route) => route.isFirst);
                   },
                   icon: const Icon(Icons.logout, size: 18),

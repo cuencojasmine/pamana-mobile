@@ -2,6 +2,42 @@ import 'package:flutter/material.dart';
 
 enum StopType { all, jeepney, tricycle, terminal }
 
+/// Public availability of the (single, prototype) driver, as seen by
+/// commuters. Published by [DriverState] whenever the driver's duty/trip
+/// status changes — see `driver_state.dart`.
+enum DriverAvailabilityStatus { offline, available, onTrip }
+
+extension DriverAvailabilityStatusLabel on DriverAvailabilityStatus {
+  String get label => switch (this) {
+        DriverAvailabilityStatus.offline => 'Not Available',
+        DriverAvailabilityStatus.available => 'Available',
+        DriverAvailabilityStatus.onTrip => 'On Trip',
+      };
+
+  Color get color => switch (this) {
+        DriverAvailabilityStatus.offline => Colors.grey,
+        DriverAvailabilityStatus.available => Colors.green,
+        DriverAvailabilityStatus.onTrip => Colors.orange,
+      };
+}
+
+/// Snapshot of a driver's vehicle/route published to the commuter side.
+class DriverPublicStatus {
+  final DriverAvailabilityStatus status;
+  final String vehicleName;
+  final String plateNumber;
+  final String? routeLabel;
+  final int capacity;
+
+  const DriverPublicStatus({
+    required this.status,
+    required this.vehicleName,
+    required this.plateNumber,
+    required this.routeLabel,
+    required this.capacity,
+  });
+}
+
 class NearbyStop {
   final String title;
   final String distance;
@@ -189,6 +225,19 @@ class AppState extends ChangeNotifier {
   void updateProfile({required String name, required String email}) {
     if (name.trim().isNotEmpty) profileName = name.trim();
     if (email.trim().isNotEmpty) profileEmail = email.trim();
+    notifyListeners();
+  }
+
+  // ---- Driver availability (published by the Driver module) ----
+  DriverPublicStatus? activeDriver;
+
+  void updateDriverStatus(DriverPublicStatus status) {
+    activeDriver = status;
+    notifyListeners();
+  }
+
+  void clearDriverStatus() {
+    activeDriver = null;
     notifyListeners();
   }
 }

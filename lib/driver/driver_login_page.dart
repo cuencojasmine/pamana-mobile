@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../state/app_state.dart';
 import '../state/driver_state.dart';
 import 'driver_navigation_shell.dart';
 
@@ -25,11 +26,13 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
   }
 
   void _login() {
+    final commuterState = AppStateScope.of(context);
+    final driverState = DriverState()..linkCommuterState(commuterState);
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder: (_) => DriverStateScope(
-          notifier: DriverState(),
+          notifier: driverState,
           child: const DriverNavigationShell(),
         ),
       ),
@@ -48,18 +51,11 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8EFEA),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.directions_bus_filled,
-                    color: Color(0xFF0F382C),
-                    size: 32,
-                  ),
+                Image.asset(
+                  'assets/logo.png',
+                  width: 150,
+                  height: 150,
+                  fit: BoxFit.contain,
                 ),
                 const SizedBox(height: 16),
                 const Text(

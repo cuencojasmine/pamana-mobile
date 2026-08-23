@@ -1,37 +1,8 @@
 import 'package:flutter/material.dart';
 
-enum DutyStatus { offDuty, onDuty }
+import 'app_state.dart';
 
 enum TripStatus { idle, active }
-
-enum VehicleOperationalStatus {
-  available,
-  moving,
-  stopped,
-  atTerminal,
-  full,
-  outOfService,
-}
-
-extension VehicleOperationalStatusLabel on VehicleOperationalStatus {
-  String get label => switch (this) {
-        VehicleOperationalStatus.available => 'Available',
-        VehicleOperationalStatus.moving => 'Moving',
-        VehicleOperationalStatus.stopped => 'Stopped',
-        VehicleOperationalStatus.atTerminal => 'At Terminal',
-        VehicleOperationalStatus.full => 'Full',
-        VehicleOperationalStatus.outOfService => 'Out of Service',
-      };
-
-  Color get color => switch (this) {
-        VehicleOperationalStatus.available => Colors.green,
-        VehicleOperationalStatus.moving => Colors.green,
-        VehicleOperationalStatus.stopped => Colors.orange,
-        VehicleOperationalStatus.atTerminal => const Color(0xFF0F382C),
-        VehicleOperationalStatus.full => Colors.red,
-        VehicleOperationalStatus.outOfService => Colors.grey,
-      };
-}
 
 class DriverRoute {
   final String id;
@@ -45,14 +16,12 @@ class TripRecord {
   final String dayLabel;
   final String startTime;
   final String duration;
-  final int passengers;
 
   const TripRecord({
     required this.routeLabel,
     required this.dayLabel,
     required this.startTime,
     required this.duration,
-    required this.passengers,
   });
 }
 
@@ -69,8 +38,14 @@ class IssueReport {
 }
 
 /// In-memory state for the Driver module. Not persisted, not connected to
-/// a backend yet — GPS/passenger/status values here are placeholders for
-/// the later realtime phase (Supabase), not real device data.
+/// a backend yet — GPS values here are placeholders for the later realtime
+/// phase (Supabase), not real device data.
+///
+/// The driver's workflow is intentionally limited to a handful of taps
+/// (toggle availability, start trip, end trip) since a driver should not be
+/// expected to keep operating the app while driving. There is no manual
+/// passenger counter — the commuter side only ever sees static vehicle
+/// capacity plus a live available/on-trip/offline status.
 class DriverState extends ChangeNotifier {
   // ---- Profile ----
   String driverName = 'Juan Dela Cruz';
@@ -89,40 +64,43 @@ class DriverState extends ChangeNotifier {
   void selectRoute(DriverRoute route) {
     selectedRoute = route;
     notifyListeners();
+    _publishStatus();
   }
 
-  // ---- Duty / trip ----
-  DutyStatus dutyStatus = DutyStatus.offDuty;
+  // ---- Availability / trip ----
+  bool acceptingPassengers = false;
   TripStatus tripStatus = TripStatus.idle;
   DateTime? tripStartTime;
-  int passengerCount = 0;
   static const int vehicleCapacity = 20;
-  VehicleOperationalStatus vehicleStatus = VehicleOperationalStatus.available;
-  bool gpsTracking = false;
 
-  bool get canStartDuty =>
-      selectedRoute != null && dutyStatus == DutyStatus.offDuty;
+  /// GPS is tracked automatically while a trip is active — the driver never
+  /// toggles this manually.
+  bool get gpsTracking => tripStatus == TripStatus.active;
 
-  void startDuty() {
-    dutyStatus = DutyStatus.onDuty;
-    notifyListeners();
+  bool get canStartTrip =>
+      acceptingPassengers &&
+      selectedRoute != null &&
+      tripStatus == TripStatus.idle;
+
+  DriverAvailabilityStatus get availabilityStatus {
+    if (tripStatus == TripStatus.active) return DriverAvailabilityStatus.onTrip;
+    if (acceptingPassengers) return DriverAvailabilityStatus.available;
+    return DriverAvailabilityStatus.offline;
   }
 
-  void endDuty() {
-    dutyStatus = DutyStatus.offDuty;
-    tripStatus = TripStatus.idle;
-    gpsTracking = false;
-    vehicleStatus = VehicleOperationalStatus.available;
+  void setAcceptingPassengers(bool value) {
+    if (tripStatus == TripStatus.active) return;
+    acceptingPassengers = value;
     notifyListeners();
+    _publishStatus();
   }
 
   void startTrip() {
+    if (!canStartTrip) return;
     tripStatus = TripStatus.active;
     tripStartTime = DateTime.now();
-    passengerCount = 0;
-    gpsTracking = true;
-    vehicleStatus = VehicleOperationalStatus.moving;
     notifyListeners();
+    _publishStatus();
   }
 
   /// Ends the active trip and archives it into [tripHistory]. Returns the
@@ -134,42 +112,23 @@ class DriverState extends ChangeNotifier {
     final record = TripRecord(
       routeLabel: selectedRoute?.label ?? 'Unknown route',
       dayLabel: 'Today',
-      startTime: _formatTime(start),
+      startTime: formatTime(start),
       duration: '$minutes min',
-      passengers: passengerCount,
     );
     tripHistory.insert(0, record);
 
     tripStatus = TripStatus.idle;
     tripStartTime = null;
-    gpsTracking = false;
-    vehicleStatus = VehicleOperationalStatus.available;
     notifyListeners();
+    _publishStatus();
     return record;
   }
 
-  static String _formatTime(DateTime time) {
+  static String formatTime(DateTime time) {
     final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
     final minute = time.minute.toString().padLeft(2, '0');
     final period = time.hour >= 12 ? 'PM' : 'AM';
     return '$hour:$minute $period';
-  }
-
-  void updatePassengerCount(int delta) {
-    passengerCount = (passengerCount + delta).clamp(0, vehicleCapacity);
-    if (passengerCount >= vehicleCapacity &&
-        vehicleStatus != VehicleOperationalStatus.outOfService) {
-      vehicleStatus = VehicleOperationalStatus.full;
-    } else if (vehicleStatus == VehicleOperationalStatus.full &&
-        passengerCount < vehicleCapacity) {
-      vehicleStatus = VehicleOperationalStatus.moving;
-    }
-    notifyListeners();
-  }
-
-  void setVehicleStatus(VehicleOperationalStatus status) {
-    vehicleStatus = status;
-    notifyListeners();
   }
 
   // ---- Trip history (sample data) ----
@@ -179,14 +138,12 @@ class DriverState extends ChangeNotifier {
       dayLabel: 'Yesterday',
       startTime: '6:55 AM',
       duration: '49 min',
-      passengers: 16,
     ),
     const TripRecord(
       routeLabel: 'San Fernando → San Luis',
       dayLabel: 'Yesterday',
       startTime: '5:20 PM',
       duration: '51 min',
-      passengers: 14,
     ),
   ];
 
@@ -203,6 +160,37 @@ class DriverState extends ChangeNotifier {
       ),
     );
     notifyListeners();
+  }
+
+  // ---- Commuter-side integration ----
+  // Publishes this driver's availability to the shared commuter [AppState]
+  // so riders can see it, instead of maintaining a separate fleet model.
+  AppState? _commuterState;
+
+  void linkCommuterState(AppState appState) {
+    _commuterState = appState;
+    _publishStatus();
+  }
+
+  void _publishStatus() {
+    _commuterState?.updateDriverStatus(
+      DriverPublicStatus(
+        status: availabilityStatus,
+        vehicleName: vehicleName,
+        plateNumber: plateNumber,
+        routeLabel: selectedRoute?.label,
+        capacity: vehicleCapacity,
+      ),
+    );
+  }
+
+  /// Removes this driver from commuter visibility, e.g. on logout.
+  void goOffline() {
+    acceptingPassengers = false;
+    tripStatus = TripStatus.idle;
+    tripStartTime = null;
+    notifyListeners();
+    _commuterState?.clearDriverStatus();
   }
 }
 

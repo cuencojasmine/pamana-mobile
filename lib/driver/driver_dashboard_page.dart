@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../state/app_state.dart';
 import '../state/driver_state.dart';
 import 'driver_route_selection_page.dart';
 
@@ -42,34 +43,17 @@ class DriverDashboardPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              _availabilityCard(driverState),
+              const SizedBox(height: 12),
               _vehicleCard(driverState),
               const SizedBox(height: 12),
               _routeCard(context, driverState),
-              const SizedBox(height: 12),
-              _statusCard(context, driverState),
               if (driverState.tripStatus == TripStatus.active) ...[
-                const SizedBox(height: 12),
-                _passengerCard(driverState),
-                const SizedBox(height: 12),
-                _vehicleStatusCard(driverState),
                 const SizedBox(height: 12),
                 _tripProgressCard(driverState),
               ],
               const SizedBox(height: 20),
               _primaryAction(context, driverState),
-              if (driverState.dutyStatus == DutyStatus.onDuty &&
-                  driverState.tripStatus == TripStatus.idle) ...[
-                const SizedBox(height: 12),
-                Center(
-                  child: TextButton(
-                    onPressed: driverState.endDuty,
-                    child: const Text(
-                      'End Duty',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ),
-                ),
-              ],
             ],
           );
         },
@@ -93,6 +77,46 @@ class DriverDashboardPage extends StatelessWidget {
         ],
       ),
       child: child,
+    );
+  }
+
+  Widget _availabilityCard(DriverState driverState) {
+    final status = driverState.availabilityStatus;
+    final isOnTrip = driverState.tripStatus == TripStatus.active;
+
+    return _card(
+      child: Row(
+        children: [
+          Icon(Icons.circle, size: 12, color: status.color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Accepting Passengers',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                ),
+                Text(
+                  status.label.toUpperCase(),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: status.color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: driverState.acceptingPassengers,
+            activeThumbColor: const Color(0xFF0F382C),
+            onChanged: isOnTrip
+                ? null
+                : (value) => driverState.setAcceptingPassengers(value),
+          ),
+        ],
+      ),
     );
   }
 
@@ -128,7 +152,8 @@ class DriverDashboardPage extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Plate: ${driverState.plateNumber}',
+                  'Plate: ${driverState.plateNumber} · Capacity: '
+                  '${DriverState.vehicleCapacity} seats',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],
@@ -159,6 +184,13 @@ class DriverDashboardPage extends StatelessWidget {
                     fontSize: 15,
                   ),
                 ),
+                const SizedBox(height: 2),
+                Text(
+                  driverState.tripStatus == TripStatus.active
+                      ? 'Status: Active'
+                      : 'Status: Not Started',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
               ],
             ),
           ),
@@ -173,150 +205,10 @@ class DriverDashboardPage extends StatelessWidget {
                   ),
                 ),
               ),
-              child: const Text('Change'),
+              child: Text(
+                driverState.selectedRoute == null ? 'Select' : 'Change',
+              ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statusCard(BuildContext context, DriverState driverState) {
-    final isOnDuty = driverState.dutyStatus == DutyStatus.onDuty;
-    final label = isOnDuty ? 'ON DUTY' : 'OFF DUTY';
-    final color = isOnDuty ? Colors.green : Colors.grey;
-
-    return _card(
-      child: Row(
-        children: [
-          Icon(Icons.circle, size: 12, color: color),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-              color: color == Colors.grey ? Colors.black87 : color,
-            ),
-          ),
-          const Spacer(),
-          if (driverState.tripStatus == TripStatus.active)
-            const Row(
-              children: [
-                Icon(Icons.circle, size: 10, color: Colors.blue),
-                SizedBox(width: 6),
-                Text(
-                  'Trip Active',
-                  style: TextStyle(fontSize: 12, color: Colors.blue),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _passengerCard(DriverState driverState) {
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Passenger Load',
-            style: TextStyle(fontSize: 11, color: Colors.grey),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _stepButton(
-                icon: Icons.remove,
-                onPressed: driverState.passengerCount > 0
-                    ? () => driverState.updatePassengerCount(-1)
-                    : null,
-              ),
-              SizedBox(
-                width: 100,
-                child: Text(
-                  '${driverState.passengerCount} / ${DriverState.vehicleCapacity}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              _stepButton(
-                icon: Icons.add,
-                onPressed:
-                    driverState.passengerCount < DriverState.vehicleCapacity
-                        ? () => driverState.updatePassengerCount(1)
-                        : null,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _stepButton(
-      {required IconData icon, required VoidCallback? onPressed}) {
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          shape: const CircleBorder(),
-          padding: EdgeInsets.zero,
-        ),
-        onPressed: onPressed,
-        child: Icon(icon),
-      ),
-    );
-  }
-
-  Widget _vehicleStatusCard(DriverState driverState) {
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.circle,
-                size: 10,
-                color: driverState.gpsTracking ? Colors.green : Colors.grey,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                driverState.gpsTracking ? 'GPS Tracking' : 'GPS Idle',
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-              ),
-              const Spacer(),
-              Text(
-                driverState.vehicleStatus.label,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: driverState.vehicleStatus.color,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final status in VehicleOperationalStatus.values)
-                ChoiceChip(
-                  label:
-                      Text(status.label, style: const TextStyle(fontSize: 11)),
-                  selected: driverState.vehicleStatus == status,
-                  onSelected: (_) => driverState.setVehicleStatus(status),
-                ),
-            ],
-          ),
         ],
       ),
     );
@@ -332,13 +224,23 @@ class DriverDashboardPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Trip Progress',
-            style: TextStyle(fontSize: 11, color: Colors.grey),
+          Row(
+            children: [
+              const Text(
+                'Trip Progress',
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+              const Spacer(),
+              if (driverState.tripStartTime != null)
+                Text(
+                  'Started ${DriverState.formatTime(driverState.tripStartTime!)}',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                ),
+            ],
           ),
           const SizedBox(height: 12),
           _progressStep(origin, done: true, isLast: false),
-          _progressStep('Bacolor (current)',
+          _progressStep('Bacolor (next stop)',
               done: false, isLast: false, isCurrent: true),
           _progressStep(destination, done: false, isLast: true),
         ],
@@ -385,102 +287,64 @@ class DriverDashboardPage extends StatelessWidget {
   }
 
   Widget _primaryAction(BuildContext context, DriverState driverState) {
-    String label;
-    VoidCallback? onPressed;
-
-    if (driverState.dutyStatus == DutyStatus.offDuty) {
-      label = 'Start Duty';
-      onPressed = () => _handleStartDuty(context, driverState);
-    } else if (driverState.tripStatus == TripStatus.idle) {
-      label = 'Start Trip';
-      onPressed =
-          driverState.selectedRoute != null ? driverState.startTrip : null;
-    } else {
-      label = 'End Trip';
-      onPressed = () => _handleEndTrip(context, driverState);
-    }
-
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF0F382C),
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: Colors.grey.shade300,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+    if (driverState.tripStatus == TripStatus.active) {
+      return SizedBox(
+        width: double.infinity,
+        height: 50,
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF0F382C),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-        ),
-        onPressed: onPressed,
-        child: Text(
-          label.toUpperCase(),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _handleStartDuty(
-    BuildContext context,
-    DriverState driverState,
-  ) async {
-    if (driverState.selectedRoute == null) {
-      final choseRoute = await Navigator.push<bool>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DriverStateScope(
-            notifier: driverState,
-            child: const DriverRouteSelectionPage(),
+          onPressed: () => _handleEndTrip(context, driverState),
+          child: const Text(
+            'END TRIP',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ),
       );
-      if (choseRoute != true && driverState.selectedRoute == null) return;
     }
 
-    if (!context.mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Start Duty?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _checkRow('Driver verified'),
-            _checkRow('Vehicle: ${driverState.vehicleName}'),
-            _checkRow('Route: ${driverState.selectedRoute?.label ?? '—'}'),
-            _checkRow('GPS available'),
-          ],
+    String? hint;
+    if (!driverState.acceptingPassengers) {
+      hint = 'Turn on “Accepting Passengers” to start a trip.';
+    } else if (driverState.selectedRoute == null) {
+      hint = 'Select a route to start a trip.';
+    }
+
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F382C),
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: Colors.grey.shade300,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onPressed: driverState.canStartTrip ? driverState.startTrip : null,
+            child: const Text(
+              'START TRIP',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Start Duty'),
+        if (hint != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            hint,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
           ),
         ],
-      ),
-    );
-
-    if (confirmed == true) {
-      driverState.startDuty();
-    }
-  }
-
-  Widget _checkRow(String label) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle, size: 16, color: Colors.green),
-          const SizedBox(width: 8),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
-        ],
-      ),
+      ],
     );
   }
 
@@ -488,7 +352,6 @@ class DriverDashboardPage extends StatelessWidget {
     BuildContext context,
     DriverState driverState,
   ) async {
-    final passengers = driverState.passengerCount;
     final durationText = driverState.tripStartTime == null
         ? '—'
         : '${DateTime.now().difference(driverState.tripStartTime!).inMinutes} min';
@@ -496,15 +359,8 @@ class DriverDashboardPage extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Trip Complete?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Passengers: $passengers'),
-            Text('Travel time: $durationText'),
-          ],
-        ),
+        title: const Text('End this trip?'),
+        content: Text('Travel time so far: $durationText'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
